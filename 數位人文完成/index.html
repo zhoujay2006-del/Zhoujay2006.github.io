@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>橋頭區互動式歷史地理展示</title>
+    <style>
+        /* 基礎樣式設定 */
+        body {
+            background-color: #844200;
+            color: #FFF8D7;
+            font-family: "BiauKai", "標楷體", "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+            letter-spacing: 2px;
+        }
+
+        /* 圖片網格：首頁一列 3 個卡片，無框線 */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* 圖片卡片組合（無框線） */
+        .card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+            cursor: pointer;
+            aspect-ratio: 4 / 3; /* 保持卡片比例統一 */
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        /* 懸停顯示標題 */
+        .card-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75); /* 懸停時半透明黑底凸顯文字 */
+            color: #FFF8D7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        /* 滑鼠懸停動畫 */
+        .card:hover img {
+            transform: scale(1.05);
+        }
+
+        .card:hover .card-overlay {
+            opacity: 1;
+        }
+
+        /* 詳細介紹彈出視窗 (Modal) */
+        .modal {
+            display: none; 
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* 詳細內容置於頁面正中間 */
+        .modal-content {
+            background-color: #844200;
+            color: #FFF8D7;
+            padding: 35px;
+            border-radius: 12px;
+            max-width: 750px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+            text-align: center; /* 內容全部置中 */
+            box-shadow: 0 5px 25px rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* 關閉按鈕 */
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 35px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #FFF8D7;
+            transition: color 0.2s;
+        }
+        
+        .close-btn:hover {
+            color: #ffcc66;
+        }
+
+        /* 詳細頁面中的圖片：顯示完整 */
+        .modal-img {
+            width: 100%;
+            max-height: 450px;
+            object-fit: contain; /* 確保圖片不被裁切、完整顯示 */
+            margin-bottom: 25px;
+            border-radius: 6px;
+        }
+
+        .modal-title {
+            font-size: 1.7rem;
+            margin-bottom: 20px;
+            font-weight: bold;
+            border-bottom: 2px solid #FFF8D7;
+            padding-bottom: 10px;
+        }
+
+        .modal-text {
+            font-size: 1.15rem;
+            line-height: 1.8;
+            text-align: justify; /* 內文左右對齊優化排版 */
+            white-space: pre-line; /* 保持字元換行 */
+        }
+
+        /* 響應式佈局：小螢幕時自動調整列數 */
+        @media (max-width: 900px) {
+            .grid-container {
+                grid-template-columns: repeat(2, 1fr); /* 平板改為雙列 */
+            }
+        }
+        @media (max-width: 600px) {
+            .grid-container {
+                grid-template-columns: 1fr; /* 手機改為單列 */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>橋頭區歷史與地理紀實展示</h1>
+
+    <div class="grid-container" id="galleryGrid"></div>
+
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeBtn">&times;</span>
+            <img src="" alt="詳細圖片" class="modal-img" id="modalImg">
+            <div class="modal-title" id="modalTitle"></div>
+            <div class="modal-text" id="modalText"></div>
+        </div>
+    </div>
+
+    <script>
+        // 11 個組合的完整資料陣列（副檔名已全部統一改為 .png）
+        const dataItems = [
+            {
+                img: "台灣斷層圖.png",
+                title: "橋頭地理資訊",
+                text: "橋頭區屬於高雄平原的部分，在地形和氣候上為嘉南平原及屏東平原的過渡區，屬夏雨型氣候之西南地理氣候區，林相屬於熱帶楠榕林帶。本地海拔高度 介於 4-42 公尺之間，是地勢平緩的地區，南北各有後勁溪與典寶溪（即鄉內慣 稱的中崎溪）流經此區域，地勢大致呈西北－東南走向，橋頭境內坡度均小於百分之五，是個相當適合居住及便於交通往來的好地方"
+            },
+            {
+                img: "rb04_2.png",
+                title: "一、漢人拓墾與鄭氏時期的發展",
+                text: "漢人入墾前的橋頭地區 在漢人來台之前，橋頭是馬卡道族平埔族的生活區。當時有一個叫「哆吧思戎土社」的部落，這個名字可能就是今日「仕隆」、「中崎」一帶的前身，平埔族社會講究群聚生活，活動範圍多在山麓或河川周邊。多使用音譯而非漢字意 思，例如「哆吧思」就沒有漢語對應字義，屬於族語直接音譯。 當地人文活動的痕跡，有些是從漢人日後的文獻與地圖推測出來的。像是 1664 年《台灣軍備圖》上就標示出這個社名，證明當時已有原住民族在此活動。 \n\n二、明鄭與清代時期 明鄭時期開始有漢人來到橋頭一帶，最早是一種軍屯形式，沿著水源地小規模 開墾。到了清代，隨著土地需求增加，開墾活動也變得有組織，例如有「墾 號」和「埤圳組織」，開始建設大型灌溉系統。 這一階段，很多今天熟悉的地名逐漸出現，例如仕隆、中崎、小店仔（後來變 成「橋仔頭」）。小店仔因靠近水圳與交通路口，形成早期商業集散地，販賣農 具、食材等，逐漸形成熱鬧街道市集。這些地名的形成與地形、水利、人群活動。鄭成功來台後，很快就開始規劃行政區，把台灣改名為「東都」，設立一府二 縣：承天府下面分天興縣和萬年縣，橋頭當時歸萬年縣。後來鄭經接手，把 「東都」改成「東寧」，縣改為州，橋頭變成隸屬萬年州。 清朝來台後，重新劃分行政區，設了一府三縣，橋頭屬於臺灣府底下的鳳山縣"
+            },
+            {
+                img: "橋頭行政區域圖.png",
+                title: "聚落的形成與發展",
+                text: "在滿清初年間，為灌溉仕隆、新莊一帶的水田，即稱「後壁田」，即在中崎溪築 灞開渠引溪水灌溉，水渠橫跨大路﹙即今橋頭路，時縱貫公路未闢﹚，為便利來 往，逐在大路建立小橋即稱「允龜橋」，因而商旅及過路人漸增，橋邊的商業逐漸繁榮，故早期路人稱本里為「店仔街」，後來便於稱呼，即命名「橋仔頭」。民 國 99 年縣市合併改制後橋頭村變更為橋頭里，後來為了蓋第一座新式製糖廠，1898 年開始進行周邊清庄屠殺，於是在 1901 年，橋仔頭街因為糖廠設立而成為台灣第一條街道改正的街市，橋仔頭街在二十世紀初，不僅是明治時期第一條新概 念的街道改正，同時也因為產業發達引來許多仕紳階層與消費文化，直到 2009 年「橋仔頭老街風華再造計畫」將老街拓寛，切割掉所有日本時代街道改正的立面，同時也拆除掉所有戰後隨性的招牌與違建。"
+            },
+            {
+                img: "擴張されたる橋仔頭工場_circa_1903.png",
+                title: "日治時期",
+                text: "日治初期，橋頭地區的地方制度沿襲清朝，全台劃分為三縣，當時隸屬於台南縣。隨著行政區劃的幾經變革，先是改為廳制，歸鳳山廳仁壽下里管轄；到了 1920 年（大正九年）改行州制，橋頭便隸屬於高雄州岡山郡楠仔庄。在此期間，由於臨近鐵道與公路，具備便利的物資與人員流動優勢，橋仔頭庄的核心地位逐漸確立，成為當地的交通樞紐。更重要的是，製糖產業的蓬勃發展帶動了大量的就業機會，吸引人口高度集中，進而促使當地的公學校、市場、醫療單位等教育、行政與醫療設施日趨健全，讓橋頭正式蛻變為區域中心之一。"
+            },
+            {
+                img: "橋頭是件.png",
+                title: "戰後發展與國民政府的發展",
+                text: "民國 36 年（1947 年），橋頭迎來了歷史性的轉折，正式從岡山獨立設鄉，並劃設了 17 個村，奠定了今日行政區劃的雛形。在戰後的政治與社區事務中，傳統聚落與地方家族勢力扮演著舉足輕重的角色，其中以許姓宗親及被譽為「台灣民主先驅」的余登發家族最具影響力。\n\n隨著國民政府遷台並實施戒嚴，橋頭成為了台灣戰後民主運動的重要發祥地。1978 年，曾任首任橋頭鄉長及高雄縣長的黨外領袖余登發及其子，遭國民政府以「知匪不報」等罪名逮捕，隨即在 1979 年引發了震驚全台的「橋頭事件」。當時大批黨外人士齊聚橋頭，發動了戒嚴時期台灣第一次的政治性公開示威遊行。這場打破戒嚴禁忌的遊行，不僅沉重打擊了當時的威權統治體制，更對隨後的台灣民主化進程產生了極為深遠的歷史性影響。\n\n到了民國 99 年（2010 年）高雄縣市合併，這座承載著深厚民主與歷史印記的橋頭鄉，正式改制升格為橋頭區，原本的「村」也隨之變更為「里」，在保留歷史光榮記憶的同時，邁向現代化都市行政整合的新階段。"
+            },
+            {
+                img: "糖鐵與糖廠分布.png",
+                title: "糖業的發展過程",
+                text: "台灣總督府在治台初期為了健全財政，積極盤點具經濟價值的物產，並選定糖業作為重點發展項目。1900 年，在民政長官後藤新平與日本財閥三井物產的交涉投資下，於東京成立了「臺灣製糖株式會社」，並在高雄橋頭設立了台灣第一座新式糖廠——「橋仔頭第一工場」。為了確保原料供應，總督府於 1905 年發布「製糖場取締規則」，實施嚴格的「原料採取區域」制度，賦予糖廠在指定區域內甘蔗收購與製造的壟斷權。日資與台灣本地資本的傾注，讓橋頭在日治到戰後初期（1950~1970年代）成為台灣南部最重要的製糖基地與經濟重心。然而，隨著 1980 年代起全球貿易自由化、國際糖價下跌及大眾需求改變，傳統糖業陷入衰退，橋頭糖廠最終於 1999 年正式停產，並於 2003 年起逐步轉型為融合歷史建築、歷史教育與休閒功能的文創園區。"
+            },
+            {
+                img: "九甲圍義山宮.png",
+                title: "宗教信仰與地方廟宇",
+                text: "宗教信仰是凝聚橋頭地區社區向心力與集體認同的核心紐帶。本地最具代表性的當屬「三山國王」信仰，由義山宮（新庄大王爺廟、九甲圍二王爺廟）及三德三山宮（三王爺廟）三座主廟分鎮不同庄頭，其中九甲圍義山宮更被譽為全球最大的三山國王廟；每逢慶典，往往能匯聚三庄之力，形成地方年度盛事。此外，仕隆、仕豐與仕和村居民的信仰中心「帝仙宮」，主祀神農大帝，除了提供安太歲、乩童諮詢與求藥籤等多元宗教服務外，每年元宵節舉辦的乞龜儀式，更象徵著居民對平安與豐收的踏實祈願。"
+            },
+            {
+                img: "國校.png",
+                title: "教育發展與學校歷史",
+                text: "橋頭地區的知識傳遞與人才培育，以歷史悠久的「仕隆國小」最具代表性。該校創立於民國 6 年（1917 年），初為「楠梓坑公學校仕隆分校」，後於 1920 年獨立並更名為「仕隆公學校」。在日治時期，校名因應區域教育資源整合與殖民體制變革歷經多次更迭，曾改稱「楠梓第二公學校」，後又復名，最終在 1941 年配合國民學校制度全面實施，更名為「仕隆國民學校」。這段校名變遷史實為台灣近代教育政策的縮影。作為當地最早的教育機構，它不僅是學校，更是承載數代長輩求學記憶與地域文化認同的重要情感載體。"
+            },
+            {
+                img: "余登發.png",
+                title: "余登發家族",
+                text: "余登發先生身為首任橋頭鄉長與地方在野「黑派」領袖，長期引領黨外運動，1979 年的「橋頭事件」更對台灣民主化產生深遠影響，其兒媳余陳月瑛亦成為台灣首位女性縣長，鞏固了余家班在地方政治的長遠實力。"
+            },
+            {
+                img: "許家.png",
+                title: "仕隆許氏家族",
+                text: "其先祖於清末由福建漳州渡台，後於仕隆地區拓墾立業，歷經十三代傳衍形成四大房系。許氏早期居所為具閩南傳統特色的「五進四院」大厝，埕前矗立著象徵科舉金榜題名的旗桿座，如今雖面臨都市發展與文化傳承的考驗，每年春秋兩祭的返鄉祭祖活動，依舊是維繫家族核心凝聚力的重要傳統。"
+            },
+            {
+                img: "冰.png",
+                title: "飲食文化與在地特色",
+                text: "橋頭的飲食文化深刻反映了地方的庶民生活與產業軌跡。最著名的是與製糖歷史共生的「台糖冰品」，尤其是橋頭糖廠販售的特色「紅豆酵母冰」，已成為承載百年糖業文化與集體味蕾記憶的觀光亮點。而毗鄰糖廠的橋頭老街，更構築了具備強烈區域識別性的庶民飲食譜系，如傳承數十年的老字號「太成肉包」，將傳統現包手工肉包與觀光文化空間對接，推出融合黑糖、地瓜等糖業元素的限定口味，成功將日常美食轉化為具故事性的文化體驗；再加上廖家米糕、咖哩鮪魚羹、白糖粿等在地小吃，讓這條充滿民主發展印記的老街，至今仍散發著真實、緩慢且充滿市井氣息的在地日常。"
+            }
+        ];
+
+        // 隨機排列演算法 (Fisher-Yates Shuffle)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 動態初始化並渲染網頁卡片
+        function renderGallery() {
+            const grid = document.getElementById('galleryGrid');
+            const randomData = shuffle([...dataItems]); // 複製原始陣列並隨機打亂
+
+            randomData.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                const img = document.createElement('img');
+                img.src = item.img;
+                img.alt = item.title;
+
+                const overlay = document.createElement('div');
+                overlay.className = 'card-overlay';
+                overlay.innerText = item.title;
+
+                card.appendChild(img);
+                card.appendChild(overlay);
+
+                // 綁定點擊事件以彈出詳細視窗
+                card.addEventListener('click', () => showDetail(item));
+                grid.appendChild(card);
+            });
+        }
+
+        // 彈出視窗控制
+        const modal = document.getElementById('detailModal');
+        const modalImg = document.getElementById('modalImg');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalText = document.getElementById('modalText');
+
+        function showDetail(item) {
+            modalImg.src = item.img;
+            modalTitle.innerText = item.title;
+            modalText.innerText = item.text;
+            modal.style.display = 'flex'; // 用 flex 使彈窗內容垂直水平置中
+        }
+
+        // 點擊關閉按鈕關閉視窗
+        document.getElementById('closeBtn').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        // 點擊視窗外部背景也能關閉視窗
+        window.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+
+        // 當網頁載入完成時執行初始化
+        window.onload = renderGallery;
+    </script>
+</body>
+</html>
